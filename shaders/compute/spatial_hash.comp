@@ -1,0 +1,61 @@
+#version 450
+
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+struct SimParticle {
+    vec4 position; // xyz = position, w = inverse mass
+    vec4 velocity; // xyz = velocity, w = speed
+    vec4 force;    // xyz = accumulated force, w = age
+    vec4 state;    // x = density, y = pressure, z = foam, w = float-packed flags
+};
+
+layout(std430, binding = 0) readonly buffer ParticleBuffer {
+    SimParticle particles[];
+};
+
+layout(std140, binding = 1) uniform SimParams {
+    vec4 gravity_dt;        // xyz = gravity, w = dt
+    vec4 bounds_min_h;      // xyz = min, w = smoothing_radius
+    vec4 bounds_max_cell;   // xyz = max, w = cell_size
+    vec4 fluid_params;      // x = rest_density, y = stiffness, z = viscosity, w = surface_tension
+    vec4 solver_params;     // x = particle_mass, y = max_dt, z = restitution, w = friction
+    ivec3 grid_dim;
+    uint particle_count;
+    uint solver_mode;
+    uint grid_table_size;
+    float vorticity_strength;
+    float foam_threshold;
+} params;
+
+layout(std430, binding = 2) buffer CellCountBuffer {
+    uint cell_counts[];
+};
+
+layout(std430, binding = 3) buffer CellIndexBuffer {
+    uint cell_indices[];
+};
+
+uint hash_cell(ivec3 cell) {
+    // Spatial hash using large primes (Teschner et al.)
+    const uint p1 = 73856093u;
+    const uint p2 = 19349663u;
+    const uint p3 = 83492791u;
+    uint h = (uint(cell.x) * p1) ^ (uint(cell.y) * p2) ^ (uint(cell.z) * p3);
+    return h % max(params.grid_table_size, 1u);
+}
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= params.particle_count) {
+        return;
+    }
+
+    vec3 pos = particles[idx].position.xyz;
+    float cell_size = max(params.bounds_max_cell.w, 1e-4);
+    ivec3 cell = ivec3(floor((pos - params.bounds_min_h.xyz) / cell_size));
+    cell = clamp(cell, ivec3(0), params.grid_dim - ivec3(1));
+
+    uint hash = hash_cell(cell);
+    cell_indices[idx] = hash;
+    atomicAdd(cell_counts[hash], 1u);
+}

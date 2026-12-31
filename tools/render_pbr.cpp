@@ -428,10 +428,11 @@ int main(int argc, char** argv) {
     std::vector<aqua::rendering::Vertex> solid_verts;
     std::vector<uint32_t> solid_indices;
     for (const auto& m : flume_meshes) {
-        if (m.name == "front_glass") continue; // keep front open for clear view inside flume
+        if (m.name == "DamBreakGate") continue; // gate lifted for dam-break release
         const uint32_t base = static_cast<uint32_t>(solid_verts.size());
+        const glm::vec3 toned_albedo = m.material.albedo * 0.36f;
         for (auto v : m.vertices) {
-            v.color = glm::vec4(m.material.albedo, 1.0f);
+            v.color = glm::vec4(toned_albedo, 1.0f);
             solid_verts.push_back(v);
         }
         for (uint32_t ix : m.indices) solid_indices.push_back(base + ix);
@@ -449,17 +450,18 @@ int main(int argc, char** argv) {
 
     // 6. Initialize SPH simulation & readback buffer
     aqua::ParticleSystem ps(4096);
-    ps.spawn_block(glm::vec3(-1.85f, 0.08f, -0.65f), glm::vec3(-0.65f, 1.45f, 0.65f), 0.14f, glm::vec3(0.0f), 1.0f);
+    const float spacing = 0.10f; // 1000 * 0.10^3 = 1.0 kg (matches SphSolver default particle_mass)
+    ps.spawn_block(glm::vec3(-1.85f, 0.08f, -0.68f), glm::vec3(-0.65f, 1.38f, 0.68f), spacing, glm::vec3(0.0f), 1.0f);
 
     aqua::SimConfig sim_cfg{};
-    sim_cfg.smoothing_radius = 0.24f;
+    sim_cfg.smoothing_radius = 0.22f;
     sim_cfg.rest_density = 1000.0f;
-    sim_cfg.stiffness = 24.0f;
-    sim_cfg.viscosity = 0.06f;
+    sim_cfg.stiffness = 0.05f;
+    sim_cfg.viscosity = 0.20f;
     sim_cfg.gravity = glm::vec3(0.0f, -9.81f, 0.0f);
 
     aqua::SphSolver solver;
-    solver.configure(sim_cfg, aqua::SolverMode::WCSPH);
+    solver.configure(sim_cfg, aqua::SolverMode::DFSPH);
 
     aqua::CollisionSystem coll(aqua::AABB{glm::vec3(-1.95f, 0.0f, -0.75f), glm::vec3(1.95f, 1.8f, 0.75f)});
 
@@ -467,11 +469,11 @@ int main(int argc, char** argv) {
     aqua::SurfaceReconstructionParams rp{};
     rp.domain_min = glm::vec3(-2.05f, -0.05f, -0.85f);
     rp.domain_max = glm::vec3( 2.05f,  1.65f,  0.85f);
-    rp.nx = 40;
-    rp.ny = 20;
-    rp.nz = 18;
-    rp.kernel_radius = 0.30f;
-    rp.iso_level = 0.32f;
+    rp.nx = 56;
+    rp.ny = 28;
+    rp.nz = 24;
+    rp.kernel_radius = 0.27f;
+    rp.iso_level = 0.35f;
     rp.smoothing_iterations = 2;
 
     SimpleBuffer readback;
@@ -497,8 +499,8 @@ int main(int argc, char** argv) {
     const int num_frames = 12;
     for (int frame = 0; frame < num_frames; ++frame) {
         if (frame > 0) {
-            for (int s = 0; s < 3; ++s) {
-                solver.step_cpu(ps, coll, 0.008f);
+            for (int s = 0; s < 5; ++s) {
+                solver.step_cpu(ps, coll, 0.004f);
             }
         }
         auto surf = recon.reconstruct(ps.particles(), rp);
@@ -538,7 +540,7 @@ int main(int argc, char** argv) {
         pc.viewProj = view_proj;
         pc.model = glm::mat4(1.0f);
         pc.cameraPosAndIsWater = glm::vec4(cam_pos, 0.0f);
-        pc.lightDirAndIntensity = glm::vec4(glm::normalize(glm::vec3(0.55f, 0.90f, 0.45f)), 2.2f);
+        pc.lightDirAndIntensity = glm::vec4(glm::normalize(glm::vec3(0.55f, 0.90f, 0.45f)), 1.15f);
         vkCmdPushConstants(cmd, pipe_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(pc), &pc);
         VkDeviceSize zero = 0;
         vkCmdBindVertexBuffers(cmd, 0, 1, &solid_vb.buffer, &zero);
@@ -576,8 +578,12 @@ int main(int argc, char** argv) {
         write_ppm(out_dir + name, static_cast<const uint8_t*>(mapped), kWidth, kHeight);
         vkUnmapMemory(dev, readback.memory);
 
-        std::cout << "[aqua_render] Frame " << frame << ": " << surf.triangle_count()
-                  << " water triangles -> " << (out_dir + name) << "\n";
+        std::cout << "[aqua_render] Frame " << frame
+                  << ": particles=" << ps.count()
+                  << " active_cells=" << surf.active_cells
+                  << " verts=" << surf.vertices.size()
+                  << " tris=" << surf.triangle_count()
+                  << " -> " << (out_dir + name) << "\n";
 
         water_vb.destroy(dev);
         water_ib.destroy(dev);

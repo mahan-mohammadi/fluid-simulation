@@ -81,6 +81,7 @@ set(AQUA_CORE_SOURCES
     src/rendering/passes/render_pass_graph.cpp
     src/rendering/materials/water_material.cpp
     src/rendering/effects/cinematic_effects.cpp
+    src/rendering/environment/procedural_geometry.cpp
 
     src/camera/camera.cpp
     src/input/input_manager.cpp

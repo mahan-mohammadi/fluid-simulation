@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <unordered_map>
 
 namespace aqua {
 
@@ -255,6 +257,56 @@ ReconstructedSurface SurfaceReconstructor::reconstruct(
                 }
             }
         }
+    }
+
+    // Weld coincident vertices so adjacent triangles share vertices before Laplacian smoothing
+    if (!result.empty()) {
+        struct QuantKey {
+            int64_t x, y, z;
+            bool operator==(const QuantKey& o) const noexcept { return x == o.x && y == o.y && z == o.z; }
+        };
+        struct QuantHash {
+            size_t operator()(const QuantKey& k) const noexcept {
+                uint64_t h = static_cast<uint64_t>(k.x) * 73856093ULL;
+                h ^= static_cast<uint64_t>(k.y) * 19349663ULL;
+                h ^= static_cast<uint64_t>(k.z) * 83492791ULL;
+                return static_cast<size_t>(h);
+            }
+        };
+
+        std::unordered_map<QuantKey, u32, QuantHash> remap;
+        remap.reserve(result.vertices.size());
+        std::vector<rendering::Vertex> welded_verts;
+        welded_verts.reserve(result.vertices.size() / 4);
+        std::vector<u32> welded_indices;
+        welded_indices.reserve(result.indices.size());
+
+        auto get_or_add = [&](const rendering::Vertex& v) -> u32 {
+            const QuantKey k{
+                static_cast<int64_t>(std::llround(v.pos.x * 10000.0)),
+                static_cast<int64_t>(std::llround(v.pos.y * 10000.0)),
+                static_cast<int64_t>(std::llround(v.pos.z * 10000.0))
+            };
+            auto it = remap.find(k);
+            if (it != remap.end()) return it->second;
+            const u32 id = static_cast<u32>(welded_verts.size());
+            remap.emplace(k, id);
+            welded_verts.push_back(v);
+            return id;
+        };
+
+        for (size_t i = 0; i + 2 < result.indices.size(); i += 3) {
+            const u32 ia = get_or_add(result.vertices[result.indices[i + 0]]);
+            const u32 ib = get_or_add(result.vertices[result.indices[i + 1]]);
+            const u32 ic = get_or_add(result.vertices[result.indices[i + 2]]);
+            if (ia != ib && ib != ic && ia != ic) {
+                welded_indices.push_back(ia);
+                welded_indices.push_back(ib);
+                welded_indices.push_back(ic);
+            }
+        }
+        result.vertices = std::move(welded_verts);
+        result.indices = std::move(welded_indices);
     }
 
     if (params.smoothing_iterations > 0 && !result.empty()) {

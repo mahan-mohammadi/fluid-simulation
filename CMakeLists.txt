@@ -110,6 +110,11 @@ add_executable(aqua src/main.cpp)
 target_link_libraries(aqua PRIVATE aqua_core)
 add_dependencies(aqua aqua_shaders)
 
+# Standalone offscreen Vulkan PBR renderer (captures real GPU frames)
+add_executable(aqua_render tools/render_pbr.cpp)
+target_link_libraries(aqua_render PRIVATE aqua_core)
+add_dependencies(aqua_render aqua_shaders)
+
 if(AQUA_BUILD_TESTS)
     find_package(GTest QUIET)
     if(GTest_FOUND)

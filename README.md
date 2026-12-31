@@ -40,6 +40,11 @@ A C++20 and Vulkan **scientific CFD workstation** featuring a procedural 3D conc
   - **PBR Material Presets:** `Concrete`, `BrushedSteel`, `LaboratoryGlass`, `MeasurementPlate`
 - **Lighting Presets (`src/rendering/lighting/lighting_presets.hpp`):**
   - `Laboratory`, `NeutralScientific`, `OutdoorDaylight`, `Studio`, `DramaticLowKey`
+- **3D Surface Reconstruction (`src/rendering/surface/surface_reconstructor.{hpp,cpp}`):**
+  - 6-tetrahedra Kuhn decomposition (**Marching Tetrahedra**) over a 3D Wyvill/Poly6 scalar density field
+  - Central-difference analytical gradient normals (`-grad ρ / |grad ρ|`) with Laplacian smoothing
+  - PBR fluid mesh shaders (`shaders/rendering/mesh_pbr.{vert,frag}`) with Schlick Fresnel, sky/horizon reflection, Beer–Lambert depth tint, GGX specular, and ACES filmic tone mapping
+  - See [docs/surface_reconstruction.md](docs/surface_reconstruction.md) for full details and remaining integration notes
 - **Water Surface & Scientific Visualization (`src/rendering/`, `shaders/`):**
   - Continuous screen-space surface reconstruction (`shaders/rendering/water_surface.frag`) with Fresnel, reflection, refraction, Beer–Lambert absorption, specular highlights, and restrained foam
   - Direct **scalar colormap overlay** (`Viridis`, `Inferno`, `Plasma`, `Coolwarm`) on the reconstructed water surface
@@ -59,7 +64,7 @@ See [docs/architecture.md](docs/architecture.md) for the full technical architec
 ## Verified Hardware, Shaders & Tests
 
 - **GPU:** NVIDIA Quadro M2000M (Discrete GPU, Vulkan API `1.4.312`, driver `580.178.04`)
-- **Shaders:** **15/15** GLSL shaders compiled to SPIR-V via `glslc` (4 compute, 8 rendering, 3 post-process)
+- **Shaders:** **17/17** GLSL shaders compiled to SPIR-V via `glslc` (4 compute, 10 rendering, 3 post-process)
 - **Runtime:**
   ```text
   [INFO] [Aqua] Starting Aqua - Vulkan Fluid Simulation
@@ -68,14 +73,14 @@ See [docs/architecture.md](docs/architecture.md) for the full technical architec
   [INFO] [VkContext] Vulkan context initialized successfully.
   [INFO] [Aqua] Initialized swapchain (1902x2069, 3 images).
   ```
-- **Unit Tests:** **13/13 passed (100%, 0.08s)** via CTest, including `LightingPresetsValid`, `ProceduralEnvironmentsValid`, and `ProjectionModesViewPresetsAndFitToBounds`.
+- **Unit Tests:** **14/14 passed (100%, 0.09s)** via CTest, including `SurfaceReconstructorProducesClosedMeshWithUnitNormals`, `LightingPresetsValid`, `ProceduralEnvironmentsValid`, and `ProjectionModesViewPresetsAndFitToBounds`.
 
 ---
 
 ## Build, Run & Test
 
 ```bash
-# Configure and build (Debug, compiles all 15 GLSL shaders to SPIR-V)
+# Configure and build (Debug, compiles all 17 GLSL shaders to SPIR-V)
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 

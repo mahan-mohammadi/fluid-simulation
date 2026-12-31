@@ -61,5 +61,5 @@ Requires CMake >= 3.20, Ninja, a C++20 compiler, Vulkan SDK (`glslc` or `glslang
 
 - **CPU Reference Solver**: uses `O(N^2)` neighbor iteration and simplified Tait EOS for clarity and determinism in unit tests.
 - **Buoyancy Model**: `CollisionSystem::step_rigid_bodies` treats dynamic rigid bodies as fully submerged when computing buoyant force (`rho_fluid * g * V`) and linear hydrodynamic drag.
-- **Headless / No-GPU Environment**: `vulkaninfo` reports 0 Vulkan devices in this session, so GPU compute and rendering passes are compiled and validated via SPIR-V compilation rather than executed on hardware.
+- **Vulkan Hardware & Environment**: `vulkaninfo --summary` detects **GPU0: NVIDIA Quadro M2000M** (Discrete GPU, Vulkan API 1.4.312, driver 580.178.04, ICD `/usr/share/vulkan/icd.d/nvidia_icd.json`).
 - **Zero-Dependency Vulkan & UI**: Vulkan Memory Allocator (VMA) and Dear ImGui are not installed locally, so `VkBufferWrapper`/`VkImageWrapper` use direct Vulkan memory allocation and `src/ui/` implements pure C++ UI state/theme structures in place of Dear ImGui.

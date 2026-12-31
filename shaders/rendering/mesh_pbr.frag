@@ -40,6 +40,7 @@ float distributionGGX(vec3 N, vec3 H, float roughness) {
 void main() {
     vec3 N = normalize(inNormal);
     vec3 V = normalize(pc.cameraPosAndIsWater.xyz - inWorldPos);
+    if (dot(N, V) < 0.0) N = -N;
     vec3 L = normalize(pc.lightDirAndIntensity.xyz);
     vec3 H = normalize(V + L);
 
@@ -54,20 +55,20 @@ void main() {
         vec3 R = reflect(-V, N);
         vec3 envRefl = sampleEnvironment(R);
 
-        vec3 sigma = vec3(0.45, 0.12, 0.05);
-        float opticalDepth = clamp(1.0 - NdotV, 0.15, 1.8) * 1.4;
+        vec3 sigma = vec3(0.65, 0.22, 0.09);
+        float opticalDepth = clamp(1.0 - NdotV, 0.25, 2.0) * 1.6;
         vec3 transmittance = exp(-sigma * opticalDepth);
-        vec3 deepWater = vec3(0.015, 0.085, 0.14);
-        vec3 bodyColor = mix(deepWater, inColor, transmittance);
+        vec3 deepWater = vec3(0.010, 0.042, 0.075);
+        vec3 bodyColor = mix(deepWater, inColor * 0.65, transmittance);
 
         // Specular GGX sun/key highlight
-        float D = distributionGGX(N, H, 0.06);
-        vec3 spec = vec3(1.0, 0.98, 0.95) * (D * F * NdotL * intensity * 0.45);
+        float D = distributionGGX(N, H, 0.045);
+        vec3 spec = vec3(1.0, 0.98, 0.95) * (D * F * NdotL * intensity * 1.25);
 
-        vec3 color = mix(bodyColor, envRefl, F * 0.85) + spec;
+        vec3 color = mix(bodyColor, envRefl, F * 0.90) + spec;
         // Subtle ACES filmic tone map
         color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
-        outFragColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 0.88);
+        outFragColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 0.92);
     } else {
         // Solid concrete / steel / glass PBR-lite shading
         vec3 envAmb = sampleEnvironment(N) * 0.35;

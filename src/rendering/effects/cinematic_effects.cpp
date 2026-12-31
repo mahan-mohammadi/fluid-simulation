@@ -46,25 +46,45 @@ void CinematicEffects::update(f32 dt, bool camera_submerged, f32 submersion_dept
                                     std::clamp(dt * blend_speed, 0.0f, 1.0f);
 }
 
+void CinematicEffects::set_render_mode(RenderMode mode) noexcept {
+    render_mode_ = mode;
+    if (mode == RenderMode::Scientific) {
+        bloom_.enabled = false;
+        tonemap_.exposure = 1.0f;
+        tonemap_.saturation = 1.0f;
+        tonemap_.contrast = 1.0f;
+        tonemap_.vignette_intensity = 0.0f;
+        tonemap_.chromatic_aberration = 0.0f;
+    } else {
+        bloom_.enabled = true;
+        tonemap_.exposure = 1.0f;
+        tonemap_.saturation = 1.08f;
+        tonemap_.contrast = 1.04f;
+        tonemap_.vignette_intensity = 0.22f;
+        tonemap_.chromatic_aberration = 0.0025f;
+    }
+}
+
 PostProcessUniforms CinematicEffects::build_uniforms() const noexcept {
     PostProcessUniforms u{};
+    const bool scientific = (render_mode_ == RenderMode::Scientific);
     u.bloom_exposure = Vec4(
         bloom_.threshold,
         bloom_.soft_knee,
-        bloom_.enabled ? bloom_.intensity : 0.0f,
-        tonemap_.exposure
+        (!scientific && bloom_.enabled) ? bloom_.intensity : 0.0f,
+        scientific ? 1.0f : tonemap_.exposure
     );
     u.color_grading = Vec4(
         tonemap_.gamma,
-        tonemap_.saturation,
-        tonemap_.contrast,
+        scientific ? 1.0f : tonemap_.saturation,
+        scientific ? 1.0f : tonemap_.contrast,
         elapsed_time_
     );
     u.lens_effects = Vec4(
-        tonemap_.vignette_intensity,
+        scientific ? 0.0f : tonemap_.vignette_intensity,
         tonemap_.vignette_smoothness,
-        tonemap_.chromatic_aberration,
-        underwater_.transition_blend
+        scientific ? 0.0f : tonemap_.chromatic_aberration,
+        scientific ? 0.0f : underwater_.transition_blend
     );
     u.underwater = Vec4(
         underwater_.tint,

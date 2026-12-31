@@ -1,16 +1,16 @@
-# AQUA — Scientific CFD & SPH Fluid Simulation Workstation
+# AQUA — Scientific CFD & 3D SPH Fluid Simulation Workstation
 
-![AQUA Scientific CFD Workstation](docs/media/aqua_hero.png)
+![AQUA 3D Scientific CFD Workstation](docs/media/aqua_hero.png)
 
-A C++20 and Vulkan **scientific CFD workstation** for real-time and validated Smoothed Particle Hydrodynamics (SPH/DFSPH) simulation, featuring a restrained dark-graphite interface (`#1A1D21` / `#22262B`), 12 scientific visualization modes, ParaView/ANSYS-style colormaps (`Viridis`, `Inferno`, `Plasma`, `Coolwarm`), SI-unit parameter control, clipping planes, measurement probes, CSV export, and analytical validation.
+A C++20 and Vulkan **scientific CFD workstation** featuring a procedural 3D concrete dam-break flume, continuous Fresnel/Beer–Lambert shaded water surface reconstruction, 5 calibrated lighting presets, 12 scientific visualization modes, ParaView/ANSYS-style colormaps (`Viridis`, `Inferno`, `Plasma`, `Coolwarm`), SI-unit parameter control, measurement probes, CSV export, and analytical validation.
 
 ---
 
 ## Live Simulation Preview
 
-![Dam-Break SPH Simulation (Viridis)](docs/media/dam_break.gif)
+![Dam-Break Continuous Water Surface Simulation](docs/media/dam_break.gif)
 
-*Real `SphSolver::step_cpu` dam-break export (384 particles, 30 frames) colored by velocity magnitude using the **Viridis** colormap with labeled colorbar and timestamp.*
+*Real `SphSolver::step_cpu` dam-break export rendered as a continuous shaded water volume inside the procedural concrete flume with timestamp and colorbar.*
 
 ---
 
@@ -18,35 +18,39 @@ A C++20 and Vulkan **scientific CFD workstation** for real-time and validated Sm
 
 ![8 Scientific CFD Experiments Overview](docs/media/scenes_overview.png)
 
-| # | Experiment | Focus |
-|---|------------|-------|
-| 1 | **Hydrostatic Equilibrium** | Static pressure distribution ($P = \rho g h$) verification against analytical profile |
-| 2 | **Dam-Break Experiment** | Transient free-surface collapse, wave front celerity, and wall impact |
-| 3 | **Poiseuille Flow** | Pressure-driven channel flow validated against parabolic analytical velocity profile |
-| 4 | **Couette Flow** | Shear-driven laminar flow between moving and stationary parallel plates |
-| 5 | **Water Impact** | High-gradient impact dynamics, pressure spikes, and solid-fluid interaction |
-| 6 | **Sloshing Tank** | Harmonic tank excitation, free-surface oscillation, and momentum conservation |
-| 7 | **Free-Surface Flow** | Open-channel flow with inlet/outlet boundaries and surface normal reconstruction |
-| 8 | **Droplet Dynamics** | Surface tension, cohesion, and kinetic energy evolution in isolated droplets |
+| # | Experiment | Environment | Focus |
+|---|------------|-------------|-------|
+| 1 | **Hydrostatic Equilibrium** | Glass Tank | Static pressure distribution ($P = \rho g h$) verification against analytical profile |
+| 2 | **Dam-Break Experiment** | Concrete Flume | Transient free-surface collapse, wave front celerity, and wall impact |
+| 3 | **Poiseuille Flow** | Channel | Pressure-driven channel flow validated against parabolic analytical velocity profile |
+| 4 | **Couette Flow** | Channel | Shear-driven laminar flow between moving and stationary parallel plates |
+| 5 | **Water Impact** | Concrete Flume | High-gradient impact dynamics, pressure spikes, and solid-fluid interaction |
+| 6 | **Sloshing Tank** | Glass Tank | Harmonic tank excitation, free-surface oscillation, and momentum conservation |
+| 7 | **Free-Surface Flow** | Channel | Open-channel flow with inlet/outlet boundaries and surface normal reconstruction |
+| 8 | **Droplet Dynamics** | Glass Tank | Surface tension, cohesion, and kinetic energy evolution in isolated droplets |
 
 ---
 
-## Key Scientific Capabilities
+## 3D Graphics & Scientific Capabilities
 
-- **Visualization & Post-Processing (`src/rendering/`, `shaders/`):**
-  - **12 Visualization Modes:** `FluidSurface`, `Particles`, `VelocityMagnitude`, `VelocityVectors`, `Pressure`, `Density`, `Vorticity`, `KineticEnergy`, `Temperature`, `SurfaceNormals`, `FluidBoundaries`, `CollisionGeometry`
-  - **4 Scientific Colormaps:** `Viridis`, `Inferno`, `Plasma`, `Coolwarm` (C++20 evaluator in `src/rendering/scientific/colormaps.hpp` + GLSL implementation in `shaders/rendering/debug_particles.frag`)
-  - **Clipping Plane:** Configurable axis and offset for cross-sectional inspection
-  - **`RenderMode::Scientific`:** Neutral linear-to-sRGB / restrained ACES tone mapping with bloom, vignette, and chromatic aberration disabled
+- **Procedural 3D Environments (`src/rendering/environment/procedural_geometry.{hpp,cpp}`):**
+  - **Concrete Dam-Break Flume:** Floor, side/back walls, structural ribs, brushed-steel removable gate, and measurement ruler strip
+  - **Transparent Glass Tank:** Hydrostatic, sloshing, and droplet experiment enclosure
+  - **Channel with Obstacles:** Poiseuille and free-surface flow test channel
+  - **PBR Material Presets:** `Concrete`, `BrushedSteel`, `LaboratoryGlass`, `MeasurementPlate`
+- **Lighting Presets (`src/rendering/lighting/lighting_presets.hpp`):**
+  - `Laboratory`, `NeutralScientific`, `OutdoorDaylight`, `Studio`, `DramaticLowKey`
+- **Water Surface & Scientific Visualization (`src/rendering/`, `shaders/`):**
+  - Continuous screen-space surface reconstruction (`shaders/rendering/water_surface.frag`) with Fresnel, reflection, refraction, Beer–Lambert absorption, specular highlights, and restrained foam
+  - Direct **scalar colormap overlay** (`Viridis`, `Inferno`, `Plasma`, `Coolwarm`) on the reconstructed water surface
+  - **12 Visualization Modes:** `FluidSurface` (default), `Particles`, `VelocityMagnitude`, `VelocityVectors`, `Pressure`, `Density`, `Vorticity`, `KineticEnergy`, `Temperature`, `SurfaceNormals`, `FluidBoundaries`, `CollisionGeometry`
+  - **Clipping Plane** and `RenderMode::Scientific` neutral tone mapping (bloom/vignette/chromatic aberration disabled)
+- **Camera & Viewport Toolbar (`src/camera/`, `src/ui/`):**
+  - `Perspective` / `Orthographic` projection modes, `Front` / `Side` / `Top` / `Isometric` view presets, and `fit_to_bounds()`
+  - `ViewportToolbarState` with render mode, lighting preset, projection toggle, grid/axes/ruler/surface/particles visibility, orientation gizmo, and scale bar
 - **Measurement, Validation & Export (`src/physics/analysis/`):**
-  - **Point & Line Probes:** Sample velocity, pressure, density, vorticity, and kinetic energy at arbitrary coordinates
-  - **Time-Series Recording:** Mean/max velocity, mean pressure/density, total kinetic energy, total mass, mass conservation error (%), momentum, pressure residual
-  - **CSV Export:** Clean SI-unit CSV output for time-series and probe profiles
-  - **Analytical Validators:** `analytical_hydrostatic_pressure`, `analytical_poiseuille_velocity`, `analytical_couette_velocity`, `compute_l2_error`
-- **Workstation UI State (`src/ui/`):**
-  - Restrained dark-graphite palette (`#1A1D21` base, `#22262B` panels, `#2D333B` borders, muted `#3B82F6` / `#94A3B8` accents)
-  - Multi-panel layout structs: Left Hierarchy, Center Viewport, Right SI Inspector, Bottom Timeline/Plots/Logs
-  - Boundary conditions (`NoSlip`, `FreeSlip`, `Inlet`, `Outlet`, `Solid`, `Moving`) and checkpoint/export controls
+  - `PointProbe` & `LineProbe` field sampling, `TimeSeriesSample` recording, SI-unit CSV export
+  - Analytical validators: `analytical_hydrostatic_pressure`, `analytical_poiseuille_velocity`, `analytical_couette_velocity`, `compute_l2_error`
 
 See [docs/architecture.md](docs/architecture.md) for the full technical architecture breakdown.
 
@@ -64,7 +68,7 @@ See [docs/architecture.md](docs/architecture.md) for the full technical architec
   [INFO] [VkContext] Vulkan context initialized successfully.
   [INFO] [Aqua] Initialized swapchain (1902x2069, 3 images).
   ```
-- **Unit Tests:** **10/10 passed (100%, 0.07s)** via CTest, including `AllEightScientificExperimentsValid`, `ColormapsRangeAndEndpoints`, and `ProbesTimeSeriesCsvAndAnalyticalValidators`.
+- **Unit Tests:** **13/13 passed (100%, 0.08s)** via CTest, including `LightingPresetsValid`, `ProceduralEnvironmentsValid`, and `ProjectionModesViewPresetsAndFitToBounds`.
 
 ---
 

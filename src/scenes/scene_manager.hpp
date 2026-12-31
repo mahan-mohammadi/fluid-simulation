@@ -22,7 +22,7 @@ struct ObstacleConfig {
     std::string name;
     Vec3 position{0.0f};
     Vec3 scale{1.0f};
-    Vec3 color{0.2f, 0.25f, 0.3f};
+    Vec3 color{0.35f, 0.40f, 0.46f};
     bool is_glass{false};
 };
 
@@ -30,29 +30,43 @@ struct RigidBodyConfig {
     std::string name;
     Vec3 position{0.0f, 1.0f, 0.0f};
     f32 radius{0.18f};
-    f32 density{600.0f}; // < 1000 floats in water
+    f32 density{600.0f}; // kg/m^3
+};
+
+struct MeasurementProbeConfig {
+    std::string name;
+    Vec3 position{0.0f};
+    std::string quantity; // "pressure", "velocity", "density", "elevation"
+};
+
+struct BoundaryConditionConfig {
+    std::string boundary_name;
+    std::string type; // "NoSlip", "FreeSlip", "Inlet", "Outlet", "Solid", "Moving"
+    Vec3 velocity{0.0f};
 };
 
 struct LightingConfig {
-    Vec3 key_light_dir{-0.4f, -0.8f, -0.3f};
-    Vec3 key_light_color{1.0f, 0.98f, 0.94f};
-    f32 key_light_intensity{3.0f};
-    Vec3 ambient_color{0.04f, 0.08f, 0.14f};
-    Vec3 sky_zenith_color{0.02f, 0.05f, 0.12f};
-    Vec3 sky_horizon_color{0.08f, 0.20f, 0.32f};
-    f32 fog_density{0.015f};
-    f32 exposure{1.15f};
+    Vec3 key_light_dir{-0.45f, -0.80f, -0.35f};
+    Vec3 key_light_color{0.96f, 0.97f, 1.00f};
+    f32 key_light_intensity{2.4f};
+    Vec3 ambient_color{0.16f, 0.18f, 0.21f};
+    Vec3 sky_zenith_color{0.11f, 0.12f, 0.14f};
+    Vec3 sky_horizon_color{0.18f, 0.20f, 0.23f};
+    f32 fog_density{0.0f};
+    f32 exposure{1.0f};
 };
 
 struct SceneDefinition {
     u32 id{0};
-    std::string code;         // "01" .. "07"
+    std::string code; // "01" .. "08"
     std::string name;
-    std::string subtitle;
+    std::string scientific_objective;
+    std::string initial_conditions;
     std::string description;
-    std::string thumbnail_key;
     SimConfig sim{};
     LightingConfig lighting{};
+    std::vector<BoundaryConditionConfig> boundary_conditions;
+    std::vector<MeasurementProbeConfig> probes;
     std::vector<EmitterConfig> emitters;
     std::vector<ObstacleConfig> obstacles;
     std::vector<RigidBodyConfig> rigid_bodies;

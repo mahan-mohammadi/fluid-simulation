@@ -169,12 +169,55 @@ Vec3 Camera::up() const noexcept {
     return glm::normalize(glm::cross(right(), forward()));
 }
 
+void Camera::set_view_preset(CameraViewPreset preset, const Vec3& target, f32 distance) {
+    switch (preset) {
+        case CameraViewPreset::Front:
+            set_orbit(target, distance, 0.0f, 0.0f);
+            break;
+        case CameraViewPreset::Side:
+            set_orbit(target, distance, 1.5707963f, 0.0f);
+            break;
+        case CameraViewPreset::Top:
+            set_orbit(target, distance, 0.0f, kMaxPitch);
+            break;
+        case CameraViewPreset::Isometric:
+            set_orbit(target, distance, 0.7853982f, 0.6154797f);
+            break;
+    }
+}
+
+void Camera::fit_to_bounds(const glm::vec3& min_b, const glm::vec3& max_b) {
+    const Vec3 center = (min_b + max_b) * 0.5f;
+    const Vec3 extent = max_b - min_b;
+    const f32 radius = std::max(glm::length(extent) * 0.5f, 0.25f);
+    const f32 half_fov = glm::radians(m_fov_deg) * 0.5f;
+    const f32 distance = radius / std::max(std::sin(half_fov), 0.1f);
+
+    m_target = center;
+    m_ortho_size = radius * 1.15f;
+    m_distance = std::clamp(distance, kMinDistance, kMaxDistance);
+    m_transitioning = false;
+    sync_position_from_orbit();
+}
+
 Mat4 Camera::view_matrix() const {
     return glm::lookAt(position(), m_target, m_world_up);
 }
 
 Mat4 Camera::projection_matrix() const {
-    Mat4 proj = glm::perspective(glm::radians(m_fov_deg), m_aspect, m_near, m_far);
+    return projection_matrix(m_aspect);
+}
+
+Mat4 Camera::projection_matrix(f32 aspect) const {
+    const f32 safe_aspect = aspect > 0.0f ? aspect : (16.0f / 9.0f);
+    Mat4 proj{1.0f};
+    if (m_projection_mode == ProjectionMode::Orthographic) {
+        const f32 half_h = m_ortho_size;
+        const f32 half_w = half_h * safe_aspect;
+        proj = glm::ortho(-half_w, half_w, -half_h, half_h, m_near, m_far);
+    } else {
+        proj = glm::perspective(glm::radians(m_fov_deg), safe_aspect, m_near, m_far);
+    }
     proj[1][1] *= -1.0f; // Vulkan clip-space Y flip
     return proj;
 }

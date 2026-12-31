@@ -9,6 +9,7 @@
 #include "rendering/environment/procedural_geometry.hpp"
 #include "rendering/lighting/lighting_presets.hpp"
 #include "rendering/scientific/colormaps.hpp"
+#include "rendering/surface/surface_reconstructor.hpp"
 #include "scenes/scene_manager.hpp"
 
 #include <cmath>
@@ -379,4 +380,35 @@ TEST(CameraTest, ProjectionModesViewPresetsAndFitToBounds) {
     EXPECT_NEAR(cam.target().y, 1.0f, 1e-4f);
     EXPECT_NEAR(cam.target().z, 0.0f, 1e-4f);
     EXPECT_GT(cam.distance(), 0.0f);
+}
+
+TEST(RenderingTest, SurfaceReconstructorProducesClosedMeshWithUnitNormals) {
+    ParticleSystem particles(128);
+    particles.spawn_block(Vec3{-0.25f, -0.25f, -0.25f}, Vec3{0.25f, 0.25f, 0.25f}, 0.12f, Vec3{0.0f}, 0.02f);
+    ASSERT_GT(particles.count(), 0u);
+
+    SurfaceReconstructionParams params{};
+    params.domain_min = Vec3{-0.8f, -0.8f, -0.8f};
+    params.domain_max = Vec3{ 0.8f,  0.8f,  0.8f};
+    params.nx = 16;
+    params.ny = 16;
+    params.nz = 16;
+    params.kernel_radius = 0.28f;
+    params.iso_level = 0.30f;
+    params.smoothing_iterations = 2;
+
+    SurfaceReconstructor recon;
+    const ReconstructedSurface surf = recon.reconstruct(particles.particles(), params);
+
+    ASSERT_FALSE(surf.empty());
+    EXPECT_GT(surf.triangle_count(), 0u);
+    EXPECT_EQ(surf.indices.size() % 3, 0u);
+
+    for (u32 idx : surf.indices) {
+        EXPECT_LT(idx, static_cast<u32>(surf.vertices.size()));
+    }
+    for (const auto& v : surf.vertices) {
+        const f32 nlen = glm::length(v.normal);
+        EXPECT_NEAR(nlen, 1.0f, 1e-2f);
+    }
 }

@@ -183,6 +183,17 @@ ReconstructedSurface SurfaceReconstructor::reconstruct(
         }
     }
 
+    // Ensure outer grid shell is 0 so the extracted isosurface is always closed (never sliced open)
+    for (i32 z = 0; z < nz; ++z) {
+        for (i32 y = 0; y < ny; ++y) {
+            for (i32 x = 0; x < nx; ++x) {
+                if (x == 0 || x == nx - 1 || y == 0 || y == ny - 1 || z == 0 || z == nz - 1) {
+                    field[idx(x, y, z)] = 0.0f;
+                }
+            }
+        }
+    }
+
     f32 fmin = std::numeric_limits<f32>::max();
     f32 fmax = std::numeric_limits<f32>::lowest();
     for (f32 v : field) {

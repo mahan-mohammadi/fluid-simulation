@@ -1,5 +1,6 @@
 #pragma once
 
+#include "camera/camera.hpp"
 #include "core/types.hpp"
 #include "input/input_manager.hpp"
 #include "scenes/scene_manager.hpp"
@@ -49,6 +50,27 @@ enum class ClipAxis {
     X,
     Y,
     Z
+};
+
+enum class LightingPreset {
+    Laboratory,
+    NeutralScientific,
+    OutdoorDaylight,
+    Studio,
+    DramaticLowKey
+};
+
+struct ViewportToolbarState {
+    VisualizationMode render_mode{VisualizationMode::FluidSurface};
+    LightingPreset lighting_preset{LightingPreset::Laboratory};
+    ProjectionMode projection_mode{ProjectionMode::Perspective};
+    bool show_grid{true};
+    bool show_axes{true};
+    bool show_rulers{true};
+    bool show_surface{true};
+    bool show_particles{false};
+    bool orientation_gizmo_enabled{true};
+    f32 scale_bar_meters{1.0f};
 };
 
 struct ColorLegendState {
@@ -150,14 +172,18 @@ public:
     [[nodiscard]] const ValidationMetrics& metrics() const noexcept { return m_metrics; }
     [[nodiscard]] const std::vector<ExperimentCardState>& experiment_cards() const noexcept { return m_experiment_cards; }
 
+    [[nodiscard]] ViewportToolbarState& toolbar() noexcept { return m_toolbar; }
+    [[nodiscard]] const ViewportToolbarState& toolbar() const noexcept { return m_toolbar; }
+
     void toggle_hud_visibility() noexcept { m_hud_visible = !m_hud_visible; }
     [[nodiscard]] bool hud_visible() const noexcept { return m_hud_visible; }
 
 private:
     ScreenState m_screen{ScreenState::Workstation};
     bool m_hud_visible{true};
-    VisualizationMode m_vis_mode{VisualizationMode::VelocityMagnitude};
+    VisualizationMode m_vis_mode{VisualizationMode::FluidSurface};
     UITheme m_theme{};
+    ViewportToolbarState m_toolbar{};
     ColorLegendState m_legend{};
     ClippingPlaneState m_clip{};
     PhysicsParametersSI m_physics{};

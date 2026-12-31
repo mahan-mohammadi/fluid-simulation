@@ -451,13 +451,13 @@ int main(int argc, char** argv) {
     // 6. Initialize SPH simulation & readback buffer
     aqua::ParticleSystem ps(4096);
     const float spacing = 0.10f; // 1000 * 0.10^3 = 1.0 kg (matches SphSolver default particle_mass)
-    ps.spawn_block(glm::vec3(-1.85f, 0.08f, -0.68f), glm::vec3(-0.65f, 1.38f, 0.68f), spacing, glm::vec3(0.0f), 1.0f);
+    ps.spawn_block(glm::vec3(-1.85f, 0.06f, -0.66f), glm::vec3(-0.65f, 1.32f, 0.66f), spacing, glm::vec3(0.0f), 1.0f);
 
     aqua::SimConfig sim_cfg{};
-    sim_cfg.smoothing_radius = 0.22f;
+    sim_cfg.smoothing_radius = 0.21f;
     sim_cfg.rest_density = 1000.0f;
-    sim_cfg.stiffness = 0.05f;
-    sim_cfg.viscosity = 0.20f;
+    sim_cfg.stiffness = 0.15f;
+    sim_cfg.viscosity = 0.03f;
     sim_cfg.gravity = glm::vec3(0.0f, -9.81f, 0.0f);
 
     aqua::SphSolver solver;
@@ -467,14 +467,14 @@ int main(int argc, char** argv) {
 
     aqua::SurfaceReconstructor recon;
     aqua::SurfaceReconstructionParams rp{};
-    rp.domain_min = glm::vec3(-2.05f, -0.05f, -0.85f);
-    rp.domain_max = glm::vec3( 2.05f,  1.65f,  0.85f);
-    rp.nx = 56;
-    rp.ny = 28;
-    rp.nz = 24;
-    rp.kernel_radius = 0.27f;
-    rp.iso_level = 0.35f;
-    rp.smoothing_iterations = 2;
+    rp.domain_min = glm::vec3(-2.20f, -0.20f, -0.98f);
+    rp.domain_max = glm::vec3( 2.20f,  1.65f,  0.98f);
+    rp.nx = 72;
+    rp.ny = 34;
+    rp.nz = 32;
+    rp.kernel_radius = 0.165f; // 1.65 * spacing -> hugs actual particle volume, no ballooning
+    rp.iso_level = 0.45f;
+    rp.smoothing_iterations = 1;
 
     SimpleBuffer readback;
     readback.create(dev, phys, static_cast<VkDeviceSize>(kWidth) * kHeight * 4,
@@ -496,10 +496,10 @@ int main(int argc, char** argv) {
     proj[1][1] *= -1.0f; // Vulkan clip-space Y flip
     const glm::mat4 view_proj = proj * view;
 
-    const int num_frames = 12;
+    const int num_frames = 16;
     for (int frame = 0; frame < num_frames; ++frame) {
         if (frame > 0) {
-            for (int s = 0; s < 5; ++s) {
+            for (int s = 0; s < 12; ++s) {
                 solver.step_cpu(ps, coll, 0.004f);
             }
         }

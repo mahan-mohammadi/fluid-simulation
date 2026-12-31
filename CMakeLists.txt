@@ -72,6 +72,19 @@ set(AQUA_CORE_SOURCES
     src/vulkan/vk_shader.cpp
     src/vulkan/vk_swapchain.cpp
     src/vulkan/vk_pipeline.cpp
+
+    src/physics/particles/particle_system.cpp
+    src/physics/collisions/collision_system.cpp
+    src/physics/solvers/sph_solver.cpp
+
+    src/rendering/passes/render_pass_graph.cpp
+    src/rendering/materials/water_material.cpp
+    src/rendering/effects/cinematic_effects.cpp
+
+    src/camera/camera.cpp
+    src/input/input_manager.cpp
+    src/scenes/scene_manager.cpp
+    src/ui/hud_state.cpp
 )
 
 add_library(aqua_core STATIC ${AQUA_CORE_SOURCES})

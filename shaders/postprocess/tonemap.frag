@@ -29,6 +29,19 @@ void main() {
     vec2 center = uv - 0.5;
     float dist = length(center);
 
+    // Scientific bypass: when vignette, chromatic aberration, bloom, and underwater are all 0
+    bool scientificBypass = (pp.lensEffects.x <= 0.0001 &&
+                             pp.lensEffects.z <= 0.0001 &&
+                             pp.lensEffects.w <= 0.0001 &&
+                             pp.bloomExposure.z <= 0.0001);
+    if (scientificBypass) {
+        vec3 hdr = texture(uHdrTex, uv).rgb * pp.bloomExposure.w;
+        vec3 mapped = acesFilm(hdr);
+        float invGamma = 1.0 / max(pp.colorGrading.x, 1.0);
+        outColor = vec4(pow(mapped, vec3(invGamma)), 1.0);
+        return;
+    }
+
     // Subtle underwater screen distortion when camera is submerged
     if (pp.lensEffects.w > 0.001) {
         float wave = sin(uv.y * 28.0 + pp.colorGrading.w * 2.4) * 0.5 +

@@ -1,0 +1,10 @@
+build/
+build-*/
+*.spv
+*.o
+*.a
+*.so
+.cache/
+compile_commands.json
+.vscode/
+.idea/

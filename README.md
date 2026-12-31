@@ -10,7 +10,11 @@ A C++20 and Vulkan **scientific CFD workstation** featuring a procedural 3D conc
 
 ![Dam-Break Continuous Water Surface Simulation](docs/media/dam_break.gif)
 
-*Real `SphSolver::step_cpu` dam-break export rendered as a continuous shaded water volume inside the procedural concrete flume with timestamp and colorbar.*
+*16-frame Vulkan PBR render (`Quadro M2000M`) of the reconstructed 3D Marching Tetrahedra water surface (`72×34×32` grid, up to `93,148` triangles/frame) driven by `SphSolver::step_cpu` inside the concrete flume.*
+
+![AQUA 3D Dam-Break Multi-Timestamp Sequence](docs/media/dam_break_sequence.png)
+
+*Multi-timestamp verification (`t = 0.00 s` initial rectangular reservoir → `t = 0.24 s` collapse & moving front → `t = 0.48 s` channel surge → `t = 0.72 s` far-wall impact & settling).*
 
 ---
 

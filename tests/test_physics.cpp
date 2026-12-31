@@ -1,12 +1,16 @@
 #include <gtest/gtest.h>
 
 #include "core/config.hpp"
+#include "physics/analysis/probe_exporter.hpp"
 #include "physics/collisions/collision_system.hpp"
 #include "physics/particles/particle_system.hpp"
 #include "physics/solvers/sph_solver.hpp"
+#include "rendering/scientific/colormaps.hpp"
 #include "scenes/scene_manager.hpp"
 
 #include <cmath>
+#include <cstdio>
+#include <fstream>
 
 using namespace aqua;
 
@@ -230,9 +234,9 @@ TEST(PhysicsTest, QualityPresets) {
     }
 }
 
-TEST(SceneTest, AllSevenScenesValid) {
+TEST(SceneTest, AllEightScientificExperimentsValid) {
     SceneManager manager;
-    ASSERT_EQ(manager.scene_count(), 7u);
+    ASSERT_EQ(manager.scene_count(), 8u);
 
     for (usize i = 0; i < manager.scene_count(); ++i) {
         ASSERT_TRUE(manager.select_scene(i));
@@ -243,4 +247,68 @@ TEST(SceneTest, AllSevenScenesValid) {
         EXPECT_GT(scene.sim.smoothing_radius, 0.0f);
         EXPECT_FALSE(scene.camera_presets.empty());
     }
+}
+
+TEST(ScientificTest, ColormapsRangeAndEndpoints) {
+    using rendering::Colormap;
+    const Colormap maps[] = {
+        Colormap::Viridis,
+        Colormap::Inferno,
+        Colormap::Plasma,
+        Colormap::Coolwarm,
+    };
+
+    for (auto m : maps) {
+        EXPECT_FALSE(rendering::colormap_name(m).empty());
+        for (f32 t : {-0.5f, 0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f}) {
+            const Vec3 c = rendering::sample_colormap(m, t);
+            EXPECT_GE(c.r, 0.0f);
+            EXPECT_LE(c.r, 1.0f);
+            EXPECT_GE(c.g, 0.0f);
+            EXPECT_LE(c.g, 1.0f);
+            EXPECT_GE(c.b, 0.0f);
+            EXPECT_LE(c.b, 1.0f);
+        }
+    }
+    EXPECT_FLOAT_EQ(rendering::normalize_scalar(2.5f, 0.0f, 5.0f), 0.5f);
+    EXPECT_FLOAT_EQ(rendering::normalize_scalar(10.0f, 0.0f, 5.0f), 1.0f);
+}
+
+TEST(AnalysisTest, ProbesTimeSeriesCsvAndAnalyticalValidators) {
+    ParticleSystem particles(16);
+    particles.spawn_particle(Vec3{0.0f, 0.5f, 0.0f}, Vec3{1.0f, 0.0f, 0.0f}, 0.5f);
+    particles.spawn_particle(Vec3{0.02f, 0.5f, 0.0f}, Vec3{3.0f, 0.0f, 0.0f}, 0.5f);
+
+    PointProbe pp{"center", Vec3{0.01f, 0.5f, 0.0f}, 0.1f};
+    const ProbeReading r = sample_point_probe(particles, pp);
+    EXPECT_EQ(r.sample_count, 2u);
+    EXPECT_NEAR(r.velocity.x, 2.0f, 1e-4f);
+
+    LineProbe lp{"vertical", Vec3{0.0f, 0.0f, 0.0f}, Vec3{0.0f, 1.0f, 0.0f}, 5, 0.1f};
+    const auto profile = sample_line_probe(particles, lp);
+    EXPECT_EQ(profile.size(), 5u);
+
+    const TimeSeriesSample ts = record_time_series_sample(particles, 0.1f, 1.0f, 1000.0f);
+    EXPECT_NEAR(ts.total_mass, 1.0f, 1e-4f);
+    EXPECT_NEAR(ts.mass_error_pct, 0.0f, 1e-4f);
+
+    const std::string csv_path = "/tmp/aqua_test_ts.csv";
+    ASSERT_TRUE(export_csv(csv_path, {ts}));
+    std::ifstream ifs(csv_path);
+    EXPECT_TRUE(ifs.good());
+    std::remove(csv_path.c_str());
+
+    // Analytical validators
+    EXPECT_NEAR(analytical_hydrostatic_pressure(0.0f, 1.0f, 1000.0f, 9.81f), 9810.0f, 1e-2f);
+    EXPECT_NEAR(analytical_hydrostatic_pressure(1.5f, 1.0f, 1000.0f, 9.81f), 0.0f, 1e-5f);
+
+    EXPECT_NEAR(analytical_couette_velocity(0.0f, 1.0f, 2.0f), 0.0f, 1e-5f);
+    EXPECT_NEAR(analytical_couette_velocity(0.5f, 1.0f, 2.0f), 1.0f, 1e-5f);
+    EXPECT_NEAR(analytical_couette_velocity(1.0f, 1.0f, 2.0f), 2.0f, 1e-5f);
+
+    EXPECT_NEAR(analytical_poiseuille_velocity(0.0f, 1.0f, -1.0f, 1.0f), 0.0f, 1e-5f);
+    EXPECT_GT(analytical_poiseuille_velocity(0.5f, 1.0f, -1.0f, 1.0f), 0.0f);
+
+    EXPECT_NEAR(compute_l2_error({1.0f, 2.0f, 3.0f}, {1.0f, 2.0f, 3.0f}), 0.0f, 1e-6f);
+    EXPECT_GT(compute_l2_error({1.0f, 2.0f, 4.0f}, {1.0f, 2.0f, 3.0f}), 0.0f);
 }

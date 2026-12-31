@@ -76,6 +76,7 @@ set(AQUA_CORE_SOURCES
     src/physics/particles/particle_system.cpp
     src/physics/collisions/collision_system.cpp
     src/physics/solvers/sph_solver.cpp
+    src/physics/analysis/probe_exporter.cpp
 
     src/rendering/passes/render_pass_graph.cpp
     src/rendering/materials/water_material.cpp

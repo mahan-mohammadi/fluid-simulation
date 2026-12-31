@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
+#include "camera/camera.hpp"
 #include "core/config.hpp"
 #include "physics/analysis/probe_exporter.hpp"
 #include "physics/collisions/collision_system.hpp"
 #include "physics/particles/particle_system.hpp"
 #include "physics/solvers/sph_solver.hpp"
+#include "rendering/environment/procedural_geometry.hpp"
+#include "rendering/lighting/lighting_presets.hpp"
 #include "rendering/scientific/colormaps.hpp"
 #include "scenes/scene_manager.hpp"
 
@@ -311,4 +314,69 @@ TEST(AnalysisTest, ProbesTimeSeriesCsvAndAnalyticalValidators) {
 
     EXPECT_NEAR(compute_l2_error({1.0f, 2.0f, 3.0f}, {1.0f, 2.0f, 3.0f}), 0.0f, 1e-6f);
     EXPECT_GT(compute_l2_error({1.0f, 2.0f, 4.0f}, {1.0f, 2.0f, 3.0f}), 0.0f);
+}
+
+TEST(RenderingTest, LightingPresetsValid) {
+    using rendering::LightingPreset;
+    const LightingPreset presets[] = {
+        LightingPreset::Laboratory,
+        LightingPreset::NeutralScientific,
+        LightingPreset::OutdoorDaylight,
+        LightingPreset::Studio,
+        LightingPreset::DramaticLowKey,
+    };
+
+    for (auto p : presets) {
+        EXPECT_FALSE(rendering::lighting_preset_name(p).empty());
+        const auto cfg = rendering::make_lighting_config(p);
+        EXPECT_NEAR(glm::length(cfg.key_light_dir), 1.0f, 1e-4f);
+        EXPECT_GT(cfg.key_light_intensity, 0.0f);
+        EXPECT_GT(cfg.exposure, 0.0f);
+    }
+}
+
+TEST(RenderingTest, ProceduralEnvironmentsValid) {
+    auto check_meshes = [](const std::vector<rendering::MeshData>& meshes) {
+        ASSERT_FALSE(meshes.empty());
+        for (const auto& m : meshes) {
+            EXPECT_FALSE(m.vertices.empty());
+            EXPECT_FALSE(m.indices.empty());
+            EXPECT_EQ(m.indices.size() % 3, 0u);
+            for (u32 idx : m.indices) {
+                EXPECT_LT(idx, static_cast<u32>(m.vertices.size()));
+            }
+        }
+    };
+
+    check_meshes(rendering::generate_dam_break_flume());
+    check_meshes(rendering::generate_glass_tank());
+    check_meshes(rendering::generate_channel_with_obstacles());
+}
+
+TEST(CameraTest, ProjectionModesViewPresetsAndFitToBounds) {
+    Camera cam;
+    cam.set_projection_mode(ProjectionMode::Perspective);
+    const Mat4 persp = cam.projection_matrix(16.0f / 9.0f);
+
+    cam.set_projection_mode(ProjectionMode::Orthographic);
+    cam.set_ortho_size(3.0f);
+    const Mat4 ortho = cam.projection_matrix(16.0f / 9.0f);
+
+    EXPECT_NE(persp[3][3], ortho[3][3]); // perspective w!=1, ortho w==1
+    EXPECT_FLOAT_EQ(ortho[3][3], 1.0f);
+
+    cam.set_view_preset(CameraViewPreset::Front, Vec3{0.0f, 0.5f, 0.0f}, 4.0f);
+    EXPECT_NEAR(cam.distance(), 4.0f, 1e-3f);
+
+    cam.set_view_preset(CameraViewPreset::Top, Vec3{0.0f, 0.0f, 0.0f}, 5.0f);
+    EXPECT_GT(cam.position().y, 1.0f);
+
+    cam.set_view_preset(CameraViewPreset::Isometric, Vec3{0.0f}, 6.0f);
+    EXPECT_NEAR(cam.distance(), 6.0f, 1e-2f);
+
+    cam.fit_to_bounds(Vec3{-2.0f, 0.0f, -1.0f}, Vec3{2.0f, 2.0f, 1.0f});
+    EXPECT_NEAR(cam.target().x, 0.0f, 1e-4f);
+    EXPECT_NEAR(cam.target().y, 1.0f, 1e-4f);
+    EXPECT_NEAR(cam.target().z, 0.0f, 1e-4f);
+    EXPECT_GT(cam.distance(), 0.0f);
 }

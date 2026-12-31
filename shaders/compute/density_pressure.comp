@@ -1,0 +1,74 @@
+#version 450
+
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+const float PI = 3.14159265358979323846;
+
+struct SimParticle {
+    vec4 position; // xyz = position, w = inverse mass
+    vec4 velocity; // xyz = velocity, w = speed
+    vec4 force;    // xyz = accumulated force, w = age
+    vec4 state;    // x = density, y = pressure, z = foam, w = float-packed flags
+};
+
+layout(std430, binding = 0) buffer ParticleBuffer {
+    SimParticle particles[];
+};
+
+layout(std140, binding = 1) uniform SimParams {
+    vec4 gravity_dt;        // xyz = gravity, w = dt
+    vec4 bounds_min_h;      // xyz = min, w = smoothing_radius
+    vec4 bounds_max_cell;   // xyz = max, w = cell_size
+    vec4 fluid_params;      // x = rest_density, y = stiffness, z = viscosity, w = surface_tension
+    vec4 solver_params;     // x = particle_mass, y = max_dt, z = restitution, w = friction
+    ivec3 grid_dim;
+    uint particle_count;
+    uint solver_mode;
+    uint grid_table_size;
+    float vorticity_strength;
+    float foam_threshold;
+} params;
+
+float poly6(float r2, float h, float h2) {
+    if (r2 >= h2) return 0.0;
+    float diff = h2 - r2;
+    float h9 = pow(h, 9.0);
+    return (315.0 / (64.0 * PI * h9)) * diff * diff * diff;
+}
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= params.particle_count) {
+        return;
+    }
+
+    vec3 pi = particles[idx].position.xyz;
+    float h = max(params.bounds_min_h.w, 1e-4);
+    float h2 = h * h;
+    float rest_density = max(params.fluid_params.x, 1.0);
+    float stiffness = params.fluid_params.y;
+    float mass = params.solver_params.x;
+
+    float density = 0.0;
+    for (uint j = 0u; j < params.particle_count; ++j) {
+        vec3 diff = pi - particles[j].position.xyz;
+        float r2 = dot(diff, diff);
+        if (r2 < h2) {
+            density += mass * poly6(r2, h, h2);
+        }
+    }
+
+    density = max(density, rest_density * 0.1);
+    float pressure = 0.0;
+    if (params.solver_mode == 0u) {
+        // WCSPH: Tait equation of state (gamma = 7)
+        float ratio = density / rest_density;
+        pressure = max(0.0, stiffness * (pow(ratio, 7.0) - 1.0));
+    } else {
+        // DFSPH-style linear stiffness pressure estimate
+        pressure = stiffness * max(0.0, density - rest_density);
+    }
+
+    particles[idx].state.x = density;
+    particles[idx].state.y = pressure;
+}

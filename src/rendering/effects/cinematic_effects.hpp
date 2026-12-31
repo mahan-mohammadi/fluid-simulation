@@ -4,6 +4,11 @@
 
 namespace aqua::rendering {
 
+enum class RenderMode : u32 {
+    Scientific = 0,
+    Presentation = 1
+};
+
 struct BloomSettings {
     bool enabled{true};
     f32 threshold{1.15f};
@@ -99,9 +104,13 @@ public:
     [[nodiscard]] SecondaryParticleParams& secondary_particles() noexcept { return secondary_particles_; }
     [[nodiscard]] const SecondaryParticleParams& secondary_particles() const noexcept { return secondary_particles_; }
 
+    [[nodiscard]] RenderMode render_mode() const noexcept { return render_mode_; }
+    void set_render_mode(RenderMode mode) noexcept;
+
     [[nodiscard]] PostProcessUniforms build_uniforms() const noexcept;
 
 private:
+    RenderMode render_mode_{RenderMode::Scientific};
     BloomSettings bloom_{};
     ToneMapSettings tonemap_{};
     UnderwaterState underwater_{};

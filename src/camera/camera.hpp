@@ -12,6 +12,18 @@ enum class CameraMode {
     Cinematic
 };
 
+enum class ProjectionMode {
+    Perspective,
+    Orthographic
+};
+
+enum class CameraViewPreset {
+    Front,
+    Side,
+    Top,
+    Isometric
+};
+
 struct DepthOfFieldSettings {
     bool enabled{false};
     f32 focus_distance{4.0f};
@@ -35,6 +47,15 @@ public:
 
     void set_mode(CameraMode mode) noexcept { m_mode = mode; }
     [[nodiscard]] CameraMode mode() const noexcept { return m_mode; }
+
+    void set_projection_mode(ProjectionMode mode) noexcept { m_projection_mode = mode; }
+    [[nodiscard]] ProjectionMode projection_mode() const noexcept { return m_projection_mode; }
+
+    void set_ortho_size(f32 size) noexcept { m_ortho_size = size > 0.05f ? size : 0.05f; }
+    [[nodiscard]] f32 ortho_size() const noexcept { return m_ortho_size; }
+
+    void set_view_preset(CameraViewPreset preset, const Vec3& target, f32 distance);
+    void fit_to_bounds(const glm::vec3& min_b, const glm::vec3& max_b);
 
     void set_aspect(f32 aspect) noexcept { m_aspect = aspect > 0.0f ? aspect : 16.0f / 9.0f; }
     void set_clip_planes(f32 near_plane, f32 far_plane) noexcept;
@@ -70,6 +91,7 @@ public:
 
     [[nodiscard]] Mat4 view_matrix() const;
     [[nodiscard]] Mat4 projection_matrix() const;
+    [[nodiscard]] Mat4 projection_matrix(f32 aspect) const;
     [[nodiscard]] Mat4 view_projection_matrix() const;
 
 private:
@@ -77,6 +99,8 @@ private:
     void sync_position_from_orbit();
 
     CameraMode m_mode{CameraMode::Orbit};
+    ProjectionMode m_projection_mode{ProjectionMode::Perspective};
+    f32 m_ortho_size{2.5f};
 
     Vec3 m_position{0.0f, 2.2f, 4.8f};
     Vec3 m_target{0.0f, 0.7f, 0.0f};

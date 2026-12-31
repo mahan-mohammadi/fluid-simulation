@@ -1,0 +1,76 @@
+#version 450
+
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+struct SimParticle {
+    vec4 position; // xyz = position, w = inverse mass
+    vec4 velocity; // xyz = velocity, w = speed
+    vec4 force;    // xyz = accumulated force, w = age
+    vec4 state;    // x = density, y = pressure, z = foam, w = float-packed flags
+};
+
+layout(std430, binding = 0) buffer ParticleBuffer {
+    SimParticle particles[];
+};
+
+layout(std140, binding = 1) uniform SimParams {
+    vec4 gravity_dt;        // xyz = gravity, w = dt
+    vec4 bounds_min_h;      // xyz = min, w = smoothing_radius
+    vec4 bounds_max_cell;   // xyz = max, w = cell_size
+    vec4 fluid_params;      // x = rest_density, y = stiffness, z = viscosity, w = surface_tension
+    vec4 solver_params;     // x = particle_mass, y = max_dt, z = restitution, w = friction
+    ivec3 grid_dim;
+    uint particle_count;
+    uint solver_mode;
+    uint grid_table_size;
+    float vorticity_strength;
+    float foam_threshold;
+} params;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= params.particle_count) {
+        return;
+    }
+
+    float dt = clamp(params.gravity_dt.w, 0.0, max(params.solver_params.y, 1e-4));
+    float inv_mass = particles[idx].position.w;
+    vec3 acc = particles[idx].force.xyz * inv_mass;
+    vec3 vel = particles[idx].velocity.xyz + acc * dt;
+
+    float speed = length(vel);
+    const float max_speed = 25.0;
+    if (speed > max_speed) {
+        vel = (vel / speed) * max_speed;
+    }
+
+    vec3 pos = particles[idx].position.xyz + vel * dt;
+
+    // Domain boundary clamping with restitution and tangential friction
+    vec3 bmin = params.bounds_min_h.xyz;
+    vec3 bmax = params.bounds_max_cell.xyz;
+    float e = params.solver_params.z;
+    float mu = params.solver_params.w;
+
+    for (int axis = 0; axis < 3; ++axis) {
+        if (pos[axis] < bmin[axis]) {
+            pos[axis] = bmin[axis];
+            if (vel[axis] < 0.0) {
+                vel[axis] = -vel[axis] * e;
+                vel[(axis + 1) % 3] *= (1.0 - mu);
+                vel[(axis + 2) % 3] *= (1.0 - mu);
+            }
+        } else if (pos[axis] > bmax[axis]) {
+            pos[axis] = bmax[axis];
+            if (vel[axis] > 0.0) {
+                vel[axis] = -vel[axis] * e;
+                vel[(axis + 1) % 3] *= (1.0 - mu);
+                vel[(axis + 2) % 3] *= (1.0 - mu);
+            }
+        }
+    }
+
+    particles[idx].position.xyz = pos;
+    particles[idx].velocity = vec4(vel, length(vel));
+    particles[idx].force.w += dt; // update particle age
+}
